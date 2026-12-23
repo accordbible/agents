@@ -1,0 +1,53 @@
+# AccordBible Agent Server configuration example
+# Copy to server.yaml and run:
+#   ./server/bin/accordbible-agent-server --config server.yaml
+
+server:
+  name: "AccordBible Agent Server"
+  listen: "0.0.0.0:33378"
+  auto_port: false
+  # Prefer setting via ACCORDBIBLE_AGENT_SERVER_TOKEN env var or --token flag
+  token: "change-me-to-a-strong-secret-token"
+
+workspaces:
+  - id: "accordbible"
+    name: "AccordBible"
+    description: "AccordBible Agentic Study Workspace"
+    icon: "📖"
+    color: "#6366f1"
+    path: "~/accordbible/agentic-workspace"
+    instructions: >-
+      Follow AGENTS.md, agents.md personas, and skills. Do not quote Scripture
+      from memory; retrieve verses using bible_retriever.py. Save study outputs
+      under studies/ with a YYYY-MM-DD-HH-MM-SS_ prefix.
+    files:
+      roots:
+        - path: "studies"
+          label: "Studies"
+          sort: "desc"
+        - path: "images"
+          label: "Images"
+          sort: "desc"
+        - path: "notes"
+          label: "Notes"
+        - path: "export"
+          label: "Exports"
+      include_root_files: true
+      respect_gitignore: true
+      max_file_size_mb: 12
+      max_depth: 6
+      read_only: false
+
+  # Optional: add a second isolated workspace (e.g. for custom users or another project)
+  # - id: "accordbible-custom"
+  #   name: "AccordBible (Shared)"
+  #   icon: "📚"
+  #   color: "#10b981"
+  #   path: "~/accordbible/agentic-workspace-custom"
+  #   files:
+  #     roots:
+  #       - path: "studies"
+  #         label: "Studies"
+  #         sort: "desc"
+  #       - path: "images"
+  #         label: "Images"

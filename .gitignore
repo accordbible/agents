@@ -1,0 +1,5 @@
+server/bin/
+server.yaml
+.DS_Store
+__pycache__/
+*.pyc

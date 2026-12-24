@@ -12,6 +12,28 @@
 - **Clean Workspace File Tree:** Automatically hides `AGENTS.md` / `CLAUDE.md` from the file browser, orders folders by their most recently modified visible item (with empty folders sorted alphabetically below), sorts items newest-first inside each folder, and resolves `file://`, `~/...`, leading-slash, and bare-filename links safely inside the workspace.
 - **Centralized Workspace & Skills:** Adapted from `biblemate-agentic-workspace` for AccordBible (`~/accordbible/data`, `~/accordbible/data_custom`, study outputs saved to `studies/`, cross-platform `pandoc` & `/update-agents` skill across `.agents`, `.claude`, `.codex`, `.grok`, and `.cursor`).
 
+## Latest Release (`v0.1.0`)
+
+Prebuilt binaries and the packaged agentic workspace archive are published on the [GitHub Releases](https://github.com/accordbible/agents/releases/latest) page ([`v0.1.0`](https://github.com/accordbible/agents/releases/tag/v0.1.0)):
+
+### AccordBible Agent Server (`accordbible-agent-server` with embedded Web/PWA UI)
+
+| Platform | Architecture | Release Asset |
+|---|---|---|
+| **macOS** | Universal (`arm64` + `amd64`) | [`accordbible-agent-server-darwin-universal`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-darwin-universal) |
+| **macOS** | Apple Silicon (`arm64`) | [`accordbible-agent-server-darwin-arm64`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-darwin-arm64) |
+| **macOS** | Intel (`amd64`) | [`accordbible-agent-server-darwin-amd64`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-darwin-amd64) |
+| **Linux** | `x86_64` (`amd64`) | [`accordbible-agent-server-linux-amd64`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-linux-amd64) |
+| **Linux** | `arm64` | [`accordbible-agent-server-linux-arm64`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-linux-arm64) |
+| **Windows** | `x86_64` (`amd64`) | [`accordbible-agent-server-windows-amd64.exe`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-windows-amd64.exe) |
+| **Windows** | `arm64` | [`accordbible-agent-server-windows-arm64.exe`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agent-server-windows-arm64.exe) |
+
+### Agentic Workspace Archive
+
+| Platform | Description | Release Asset |
+|---|---|---|
+| **All Platforms** | Packaged `.agents`, `.claude`, `.codex`, `.cursor`, `.grok` skills, personas & scripts (synced automatically on first server run, or extract manually to `~/accordbible/agentic-workspace/`) | [`accordbible-agentic-workspace.zip`](https://github.com/accordbible/agents/releases/download/v0.1.0/accordbible-agentic-workspace.zip) |
+
 ## Quick Start (Step-by-Step Setup)
 
 ### 1. Prerequisites
@@ -20,9 +42,26 @@
   - **Claude Code (`claude`)**: [code.claude.com/docs/en/quickstart](https://code.claude.com/docs/en/quickstart) → run `claude` to sign in
   - **Grok Build (`grok`)**: [grok.com/news/grok-build-cli](https://grok.com/news/grok-build-cli) → run `grok` to sign in
   - **Codex (`codex`)**: [learn.chatgpt.com/docs/codex/cli#getting-started](https://learn.chatgpt.com/docs/codex/cli#getting-started) → run `codex` to sign in
-- **Go 1.23+** (to build from source) or **Docker** (`docker/docker-compose.yml`).
+- **No Go toolchain required** when using a prebuilt binary from [GitHub Releases](https://github.com/accordbible/agents/releases/latest). Use **Go 1.23+** only if building from source, or **Docker** (`docker/docker-compose.yml`).
 
-### 2. Build & Start the Server
+### 2. Start the Server
+
+#### Option A: Run a Prebuilt Binary (Recommended)
+
+Download the binary for your OS/architecture from [Release `v0.1.0`](https://github.com/accordbible/agents/releases/tag/v0.1.0) and run it:
+
+```bash
+# macOS / Linux example
+chmod +x accordbible-agent-server-darwin-universal
+./accordbible-agent-server-darwin-universal --generate-token
+```
+
+```powershell
+# Windows (PowerShell) example
+.\accordbible-agent-server-windows-amd64.exe --generate-token
+```
+
+#### Option B: Build from Source
 
 ```bash
 git clone https://github.com/accordbible/agents.git

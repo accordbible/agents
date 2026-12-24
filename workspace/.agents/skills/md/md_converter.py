@@ -10,6 +10,18 @@ import datetime
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', '..'))
 
+def find_pandoc():
+    import shutil
+    found = shutil.which("pandoc")
+    if found:
+        return found
+    for cand in (find_pandoc(), "/usr/local/bin/pandoc", "/usr/bin/pandoc"):
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    print("Error: 'pandoc' was not found on PATH. Install pandoc to convert documents.", file=sys.stderr)
+    sys.exit(1)
+
+
 def slugify(text):
     # Remove XML/HTML tags
     text = re.sub(r'<[^>]+>', '', text)
@@ -56,7 +68,7 @@ def convert_file(file_path):
     print(f"Converting '{file_path}' to markdown...")
     
     if ext == '.docx':
-        cmd = ["/opt/homebrew/bin/pandoc", "-f", "docx", "-t", "gfm", "-o", output_file, file_path]
+        cmd = [find_pandoc(), "-f", "docx", "-t", "gfm", "-o", output_file, file_path]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0:
             print(f"Successfully converted Word document to: {output_file}")
@@ -65,7 +77,7 @@ def convert_file(file_path):
             sys.exit(1)
             
     elif ext in ['.html', '.htm']:
-        cmd = ["/opt/homebrew/bin/pandoc", "-f", "html", "-t", "gfm", "-o", output_file, file_path]
+        cmd = [find_pandoc(), "-f", "html", "-t", "gfm", "-o", output_file, file_path]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0:
             print(f"Successfully converted HTML to: {output_file}")
@@ -95,7 +107,7 @@ def convert_file(file_path):
             
     else:
         # Generic fallback using pandoc
-        cmd = ["/opt/homebrew/bin/pandoc", "-t", "gfm", "-o", output_file, file_path]
+        cmd = [find_pandoc(), "-t", "gfm", "-o", output_file, file_path]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0:
             print(f"Successfully converted file to: {output_file}")
@@ -112,9 +124,15 @@ def convert_file(file_path):
                 sys.exit(1)
 
 def export_conversation(is_whole):
-    brain_dir = os.path.expanduser("~/.gemini/antigravity-ide/brain")
-    transcript_pattern = os.path.join(brain_dir, "*", ".system_generated", "logs", "transcript.jsonl")
-    transcripts = glob.glob(transcript_pattern)
+    home = os.path.expanduser("~")
+    brain_dirs = [
+        os.path.join(home, ".gemini", "antigravity", "brain"),
+        os.path.join(home, ".gemini", "antigravity-ide", "brain"),
+        os.path.join(home, ".gemini", "agy", "brain"),
+    ]
+    transcripts = []
+    for bdir in brain_dirs:
+        transcripts.extend(glob.glob(os.path.join(bdir, "*", ".system_generated", "logs", "transcript.jsonl")))
     
     if not transcripts:
         print("Error: Could not find any active conversation transcripts.")

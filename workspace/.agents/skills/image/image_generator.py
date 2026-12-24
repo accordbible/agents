@@ -85,6 +85,7 @@ async def generate_bible_image(prompt_text):
     possible_brain_dirs = [
         os.path.join(home, '.gemini', 'antigravity', 'brain', conv_id),
         os.path.join(home, '.gemini', 'antigravity-ide', 'brain', conv_id),
+        os.path.join(home, '.gemini', 'agy', 'brain', conv_id),
     ]
 
     # Add agent save_dir to search options if available

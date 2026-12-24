@@ -117,7 +117,7 @@ func main() {
 			return
 		}
 	} else {
-		_ = os.MkdirAll(workspaceDir, 0o755)
+		setup.EnsureWorkspaceFolders(workspaceDir)
 	}
 
 	if generateToken && strings.TrimSpace(token) == "" && strings.TrimSpace(os.Getenv("ACCORDBIBLE_AGENT_SERVER_TOKEN")) == "" {

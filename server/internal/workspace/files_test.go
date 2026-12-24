@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/accordbible/agents/server/internal/config"
 )
@@ -198,7 +199,83 @@ func TestResolveFileURLAndAbsoluteWorkspacePaths(t *testing.T) {
 		t.Fatalf("expected absolute path inside workspace to open, got path=%q err=%v", doc2.Path, err)
 	}
 
+	// Leading-slash workspace-relative link and bare filename fallback must work inside workspace.
+	doc3, err := ReadFile(ws, "/reports/2026-01.md")
+	if err != nil || doc3.Path != "reports/2026-01.md" {
+		t.Fatalf("expected leading-slash workspace path to open, got path=%q err=%v", doc3.Path, err)
+	}
+	doc4, err := ReadFile(ws, "2026-01.md")
+	if err != nil || doc4.Path != "reports/2026-01.md" {
+		t.Fatalf("expected bare filename inside workspace folder to open, got path=%q err=%v", doc4.Path, err)
+	}
+
 	if _, err := ReadFile(ws, "file:///etc/passwd"); !errors.Is(err, ErrPathForbidden) {
 		t.Fatalf("expected file:///etc/passwd to be blocked, got %v", err)
+	}
+	if _, err := ReadFile(ws, "/etc/passwd"); !errors.Is(err, ErrPathForbidden) {
+		t.Fatalf("expected /etc/passwd to be blocked, got %v", err)
+	}
+}
+
+func TestSortByLatestItemModTimeAndHideAgentDocs(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"studies", "images", "notes", "export", "bibles"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Hidden root agent docs must not appear in the tree.
+	for _, f := range []string{"AGENTS.md", "CLAUDE.md"} {
+		if err := os.WriteFile(filepath.Join(root, f), []byte("# docs"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Create an older study and a newer study, plus an even newer image.
+	studyOld := filepath.Join(root, "studies", "a_old.md")
+	studyNew := filepath.Join(root, "studies", "z_new.md")
+	imgNewest := filepath.Join(root, "images", "latest.png")
+	for _, p := range []string{studyOld, studyNew, imgNewest} {
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Explicitly set distinct modification times: studyOld < studyNew < imgNewest
+	base := int64(1700000000)
+	_ = os.Chtimes(studyOld, time.Unix(base+10, 0), time.Unix(base+10, 0))
+	_ = os.Chtimes(studyNew, time.Unix(base+20, 0), time.Unix(base+20, 0))
+	_ = os.Chtimes(imgNewest, time.Unix(base+30, 0), time.Unix(base+30, 0))
+	// Even if bibles directory itself has a newer dir mtime, it has NO items so it must stay below folders with items.
+	_ = os.Chtimes(filepath.Join(root, "bibles"), time.Unix(base+999, 0), time.Unix(base+999, 0))
+
+	ws := &config.WorkspaceConfig{
+		ID:   "accordbible",
+		Name: "AccordBible",
+		Path: root,
+		Files: config.FilesConfig{
+			MaxDepth:      6,
+			MaxFileSizeMB: 10,
+		},
+	}
+
+	tree := ListTree(ws)
+	for _, n := range tree.Nodes {
+		if n.Label == "AGENTS.md" || n.Label == "CLAUDE.md" {
+			t.Fatalf("expected %s to be hidden from tree", n.Label)
+		}
+	}
+	if len(tree.Nodes) != 5 {
+		t.Fatalf("expected 5 folders, got %d: %+v", len(tree.Nodes), tree.Nodes)
+	}
+	// Order must be: images (newest item) -> studies (2nd newest) -> empty folders alphabetically (bibles, export, notes)
+	wantFolders := []string{"images", "studies", "bibles", "export", "notes"}
+	for i, want := range wantFolders {
+		if tree.Nodes[i].ID != want {
+			t.Fatalf("folder[%d] = %q, want %q (all: %+v)", i, tree.Nodes[i].ID, want, tree.Nodes)
+		}
+	}
+	// Inside studies, newest item (z_new.md) must be on top above a_old.md
+	studies := tree.Nodes[1]
+	if len(studies.Children) != 2 || studies.Children[0].Label != "z_new.md" || studies.Children[1].Label != "a_old.md" {
+		t.Fatalf("expected studies sorted newest-first, got %+v", studies.Children)
 	}
 }

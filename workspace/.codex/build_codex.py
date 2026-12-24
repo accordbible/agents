@@ -312,7 +312,7 @@ copies from the other platform folders.
 
 
 def write_update_skill() -> None:
-    skill_dir = os.path.join(DST_SKILLS, "update-biblemate")
+    skill_dir = os.path.join(DST_SKILLS, "update-agents")
     os.makedirs(skill_dir, exist_ok=True)
     updater = os.path.join(skill_dir, "updater.py")
     if os.path.isfile(updater):
@@ -321,8 +321,8 @@ def write_update_skill() -> None:
         with open(updater, "w", encoding="utf-8") as handle:
             handle.write(content)
     skill_md = """---
-name: update-biblemate
-description: Refresh the BibleMate Codex skills by regenerating .codex from this repository's maintained skill sources. Use when the user runs /update-biblemate or asks to regenerate the .codex skills.
+name: update-agents
+description: Refresh the BibleMate Codex skills by regenerating .codex from this repository's maintained skill sources. Use when the user runs /update-agents or asks to regenerate the .codex skills.
 ---
 
 # Update BibleMate Skill (Codex)
@@ -424,8 +424,8 @@ def audit() -> int:
         os.path.normpath(os.path.join(DST_CODEX, "build_codex.py")),
         os.path.normpath(os.path.join(DST_SKILLS, "image", "SKILL.md")),
         os.path.normpath(os.path.join(DST_SKILLS, "zip", "SKILL.md")),
-        os.path.normpath(os.path.join(DST_SKILLS, "update-biblemate", "SKILL.md")),
-        os.path.normpath(os.path.join(DST_SKILLS, "update-biblemate", "updater.py")),
+        os.path.normpath(os.path.join(DST_SKILLS, "update-agents", "SKILL.md")),
+        os.path.normpath(os.path.join(DST_SKILLS, "update-agents", "updater.py")),
         os.path.normpath(os.path.join(DST_CODEX, "AGENTS.md")),
     }
     for dirpath, dirnames, filenames in os.walk(DST_CODEX):

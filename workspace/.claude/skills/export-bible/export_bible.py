@@ -67,8 +67,8 @@ def discover_bibles():
     search_dirs = [
         os.path.join(base, "data_custom", "bibles"),
         os.path.join(base, "data", "bibles"),
-        os.path.abspath("biblemate_tagged_bibles"),
-        os.path.abspath("biblemate_bibles"),
+        os.path.abspath(os.path.join("bibles", "tagged")),
+        os.path.abspath("bibles"),
     ]
     seen_abbr = {}
     for d in search_dirs:

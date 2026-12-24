@@ -24,14 +24,19 @@ workspaces:
       roots:
         - path: "studies"
           label: "Studies"
-          sort: "desc"
+          sort: "mtime"
         - path: "images"
           label: "Images"
-          sort: "desc"
+          sort: "mtime"
         - path: "notes"
           label: "Notes"
+          sort: "mtime"
         - path: "export"
           label: "Exports"
+          sort: "mtime"
+        - path: "bibles"
+          label: "Bibles"
+          sort: "mtime"
       include_root_files: true
       respect_gitignore: true
       max_file_size_mb: 12

@@ -57,12 +57,25 @@ func ResolvePath(ws *config.WorkspaceConfig, rel string, forWrite bool) (cleanRe
 		raw = unesc
 	}
 
+	// Expand ~/ home prefix emitted by agents (e.g. ~/accordbible/agentic-workspace/studies/foo.md)
+	if raw == "~" || strings.HasPrefix(raw, "~/") {
+		if home, herr := os.UserHomeDir(); herr == nil && home != "" {
+			if raw == "~" {
+				raw = home
+			} else {
+				raw = filepath.Join(home, raw[2:])
+			}
+		}
+	}
+
 	wsRootReal, err := filepath.EvalSymlinks(ws.Path)
 	if err != nil {
 		wsRootReal = ws.Path
 	}
 
 	// If an agent emitted an absolute path inside this workspace, convert to workspace-relative.
+	// Also support leading-slash workspace-relative links (e.g. /studies/foo.md) if that file
+	// exists strictly inside ws.Path.
 	if filepath.IsAbs(raw) {
 		absClean := filepath.Clean(raw)
 		if isWithin(ws.Path, absClean) {
@@ -74,7 +87,17 @@ func ResolvePath(ws *config.WorkspaceConfig, rel string, forWrite bool) (cleanRe
 				raw = r
 			}
 		} else {
-			return "", "", false, ErrPathForbidden
+			trimmed := strings.TrimPrefix(filepath.ToSlash(absClean), "/")
+			candidate := filepath.Join(ws.Path, filepath.FromSlash(trimmed))
+			if !forWrite && trimmed != "" && !strings.Contains(trimmed, "..") {
+				if info, serr := os.Stat(candidate); serr == nil && !info.IsDir() {
+					raw = trimmed
+				} else {
+					return "", "", false, ErrPathForbidden
+				}
+			} else {
+				return "", "", false, ErrPathForbidden
+			}
 		}
 	}
 
@@ -176,14 +199,56 @@ func isWithin(base, target string) bool {
 // ReadFile reads a file and formats it as a FileDoc for the client viewer.
 func ReadFile(ws *config.WorkspaceConfig, rel string) (FileDoc, error) {
 	clean, full, ro, err := ResolvePath(ws, rel, false)
+	var info os.FileInfo
+	if err == nil {
+		info, err = os.Stat(full)
+	}
+	// If an agent emitted a bare filename (e.g. 2026-12-24_prayer.md without a folder prefix),
+	// check allowed top-level folders inside the workspace so clicking the link still opens it.
 	if err != nil {
+		base := strings.TrimSpace(rel)
+		if idx := strings.IndexAny(base, "#?"); idx >= 0 {
+			base = base[:idx]
+		}
+		if base != "" && !strings.ContainsAny(base, `/\`) && base != "." && base != ".." {
+			var dirs []string
+			if ws.Files.IsWildcardRoots() {
+				if entries, rerr := os.ReadDir(ws.Path); rerr == nil {
+					for _, e := range entries {
+						if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+							dirs = append(dirs, e.Name())
+						}
+					}
+				}
+			} else {
+				for _, rule := range ws.Files.Roots {
+					if p := strings.Trim(strings.TrimSpace(rule.Path), "/"); p != "" {
+						dirs = append(dirs, p)
+					}
+				}
+			}
+			for _, d := range dirs {
+				c, f, r, rerr := ResolvePath(ws, d+"/"+base, false)
+				if rerr != nil {
+					continue
+				}
+				if fi, serr := os.Stat(f); serr == nil && !fi.IsDir() {
+					clean, full, ro, info, err = c, f, r, fi, nil
+					break
+				}
+			}
+		}
+	}
+	if err != nil {
+		if errors.Is(err, ErrPathForbidden) || errors.Is(err, ErrReadOnly) {
+			return FileDoc{}, err
+		}
+		if os.IsNotExist(err) {
+			return FileDoc{}, fmt.Errorf("file not found")
+		}
 		return FileDoc{}, err
 	}
-	info, err := os.Stat(full)
-	if err != nil {
-		return FileDoc{}, fmt.Errorf("file not found")
-	}
-	if info.IsDir() {
+	if info == nil || info.IsDir() {
 		return FileDoc{}, fmt.Errorf("path is a directory")
 	}
 

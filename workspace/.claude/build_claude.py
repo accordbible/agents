@@ -287,13 +287,13 @@ def build_subagent_md(name, body, universal):
 
 
 def _write_claude_update_skill():
-    """Write the Claude Code refresh skill as update-biblemate.
+    """Write the Claude Code refresh skill as update-agents.
 
     .agents ships this workflow as `update`. After the copy, move its helper
-    into `update-biblemate` and drop the copied `update` directory.
+    into `update-agents` and drop the copied `update` directory.
     """
     legacy = os.path.join(DST_SKILLS, "update")
-    skill_dir = os.path.join(DST_SKILLS, "update-biblemate")
+    skill_dir = os.path.join(DST_SKILLS, "update-agents")
     os.makedirs(skill_dir, exist_ok=True)
     updater_src = os.path.join(legacy, "updater.py")
     if os.path.isfile(updater_src):
@@ -301,15 +301,15 @@ def _write_claude_update_skill():
     if os.path.isdir(legacy):
         shutil.rmtree(legacy)
     skill_md = """---
-name: update-biblemate
-description: Refresh the BibleMate Claude Code ecosystem by re-running the local generator against the latest .agents/preferences source. Use when the user runs /update-biblemate or asks to regenerate the .claude ecosystem.
+name: update-agents
+description: Refresh the BibleMate Claude Code ecosystem by re-running the local generator against the latest .agents/preferences source. Use when the user runs /update-agents or asks to regenerate the .claude ecosystem.
 ---
 
 # Update BibleMate Skill (Claude Code)
 
 ## Overview
 This skill refreshes the self-contained `.claude` BibleMate ecosystem for Claude
-Code. It (1) downloads the latest `manual_setup.zip` bundle (which ships the
+Code. It (1) downloads the latest `accordbible-agentic-workspace.zip` bundle (which ships the
 `.agents/` personas/skills/workflows and `preferences/`), (2) extracts it into
 the workspace, and (3) regenerates `.claude/` by running the local generator
 `python3 .claude/build_claude.py`.
@@ -324,9 +324,9 @@ remote bundle; it does not depend on any other local files outside `.claude/`.
    overwriting source files. Run it in your own copy/fork instead.
 3. **Download & Extract**: Run the updater helper:
    ```bash
-   python3 .claude/skills/update-biblemate/updater.py
+   python3 .claude/skills/update-agents/updater.py
    ```
-   This fetches `manual_setup.zip` and extracts `.agents/` and `preferences/`
+   This fetches `accordbible-agentic-workspace.zip` and extracts `.agents/` and `preferences/`
    into the workspace root.
 4. **Regenerate `.claude`**: Rebuild the Claude Code ecosystem from the freshly
    extracted source:
@@ -460,7 +460,7 @@ def main():
         copy_skill(s, os.path.join(DST_SKILLS, name))
     log(f"  {n_skills} skills")
 
-    # Tailor the `update-biblemate` skill for the Claude Code ecosystem:
+    # Tailor the `update-agents` skill for the Claude Code ecosystem:
     # refresh the `.agents`/`preferences` source from the remote bundle, then
     # regenerate `.claude` via build_claude.py. (Original was
     # antigravity-platform-only and named `update`.)
@@ -480,9 +480,9 @@ def main():
         if name == "update.md":
             content = content.replace(
                 "Use the **update** skill",
-                "Use the **update-biblemate** skill",
+                "Use the **update-agents** skill",
             )
-            out_name = "update-biblemate.md"
+            out_name = "update-agents.md"
         with open(os.path.join(DST_COMMANDS, out_name), "w", encoding="utf-8") as f:
             f.write(content)
         n_cmds += 1

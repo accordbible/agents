@@ -335,6 +335,19 @@ func (s *Server) handleWorkspaceRoute(w http.ResponseWriter, r *http.Request, ta
 		s.handleWorkspaceFileRename(w, r, ws)
 	case "raw":
 		s.handleWorkspaceRaw(w, r, ws)
+	case "lookup":
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "POST required"})
+			return
+		}
+		var req struct {
+			Query string `json:"query"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json body"})
+			return
+		}
+		writeJSON(w, http.StatusOK, agent.RunLookup(r.Context(), ws.Path, req.Query))
 	case "chat/stream":
 		s.handleChatStream(w, r, ws)
 	case "chat/cancel":

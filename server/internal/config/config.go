@@ -32,6 +32,8 @@ var DefaultIgnorePatterns = []string{
 	".env",
 	".env.*",
 	"*.pyc",
+	"AGENTS.md",
+	"CLAUDE.md",
 }
 
 // Config is the top-level server configuration loaded from YAML/JSON or CLI flags.

@@ -431,13 +431,13 @@ def build_persona_toml(name: str, body: str, universal: str) -> str:
 
 
 def _write_grok_update_skill() -> None:
-    """Write the Grok refresh skill as update-biblemate.
+    """Write the Grok refresh skill as update-agents.
 
     Claude ships this workflow as `update`. After the copy, move its helper
-    into `update-biblemate` and drop the copied `update` directory.
+    into `update-agents` and drop the copied `update` directory.
     """
     legacy = os.path.join(DST_SKILLS, "update")
-    skill_dir = os.path.join(DST_SKILLS, "update-biblemate")
+    skill_dir = os.path.join(DST_SKILLS, "update-agents")
     os.makedirs(skill_dir, exist_ok=True)
     updater_src = os.path.join(legacy, "updater.py")
     if os.path.isfile(updater_src):
@@ -445,8 +445,8 @@ def _write_grok_update_skill() -> None:
     if os.path.isdir(legacy):
         shutil.rmtree(legacy)
     skill_md = """---
-name: update-biblemate
-description: Refresh the BibleMate Grok Build ecosystem by re-running the local generator against the latest Claude Code (or antigravity) source. Use when the user runs /update-biblemate or asks to regenerate the .grok ecosystem.
+name: update-agents
+description: Refresh the BibleMate Grok Build ecosystem by re-running the local generator against the latest Claude Code (or antigravity) source. Use when the user runs /update-agents or asks to regenerate the .grok ecosystem.
 ---
 
 # Update BibleMate Skill (Grok Build)
@@ -454,7 +454,7 @@ description: Refresh the BibleMate Grok Build ecosystem by re-running the local 
 ## Overview
 This skill refreshes the self-contained `.grok` BibleMate ecosystem for Grok
 Build. Preferred path when `.claude/` is already present: regenerate directly
-from Claude Code sources. Optional path: download the remote `manual_setup.zip`
+from Claude Code sources. Optional path: download the remote `accordbible-agentic-workspace.zip`
 bundle first (ships `.agents/` + `preferences/`), rebuild Claude via
 `python3 .claude/build_claude.py` if available, then rebuild Grok.
 
@@ -469,7 +469,7 @@ generator) plus the `.claude/` tree as source.
 3. **Optional download & extract** (if `.claude/` is missing or stale and the
    user wants a remote refresh):
    ```bash
-   python3 .grok/skills/update-biblemate/updater.py
+   python3 .grok/skills/update-agents/updater.py
    ```
    If the Claude updater exists, you may also run:
    ```bash
@@ -687,7 +687,7 @@ def _write_grok_zip_skill_overlay() -> None:
 
     skill_md = """---
 name: zip
-description: Create manual_setup.zip containing .agents/, .claude/, .cursor/, .grok/, preferences/, AGENTS.md, CLAUDE.md, and the standalone web apps (web_app_agy.py, web_app_claude.py, web_app_grok.py, web_app_gemini_api_key.py) for manual Grok Build repository setup. Use when the user runs /zip or requests this BibleMate workflow.
+description: Create accordbible-agentic-workspace.zip containing .agents/, .claude/, .cursor/, .grok/, preferences/, AGENTS.md, CLAUDE.md, and the standalone web apps (web_app_agy.py, web_app_claude.py, web_app_grok.py, web_app_gemini_api_key.py) for manual Grok Build repository setup. Use when the user runs /zip or requests this BibleMate workflow.
 ---
 
 # Zip Archive Skill (Grok Build)
@@ -695,7 +695,7 @@ description: Create manual_setup.zip containing .agents/, .claude/, .cursor/, .g
 ## Overview
 This skill packages the `.agents/`, `.claude/`, `.cursor/`, and `.grok/`
 configuration trees, root `preferences/`, root `AGENTS.md`, root `CLAUDE.md`,
-and the standalone web applications into a single `manual_setup.zip` at the
+and the standalone web applications into a single `accordbible-agentic-workspace.zip` at the
 repository root. That archive lets users manually import the Antigravity,
 Claude Code, Cursor, and Grok Build BibleMate personas, skills, slash commands,
 database preferences, and browser apps into a new repository.
@@ -720,18 +720,18 @@ Root files included in the archive:
 ## Guidelines & Objectives
 When executing this skill:
 1. **Remove Existing Archive**: Before creating a new zip file, always check for
-   the existence of `manual_setup.zip` in the root of the repository. If it
+   the existence of `accordbible-agentic-workspace.zip` in the root of the repository. If it
    exists, delete it first to ensure the archive is built fresh.
 2. **Execute Python Helper**: Run the zip creator script:
    ```bash
    python3 .grok/skills/zip/zip_creator.py
    ```
 3. **Git Integration**: The script will automatically detect if the repository
-   is a Git repository. If it is, and `manual_setup.zip` has modifications, it
+   is a Git repository. If it is, and `accordbible-agentic-workspace.zip` has modifications, it
    will stage, commit, and push it to the remote repository.
 4. **Report Status**: Once the ZIP archive is successfully created and Git
    integration has run, output a clear summary confirming the creation of
-   `manual_setup.zip` and the Git synchronization status.
+   `accordbible-agentic-workspace.zip` and the Git synchronization status.
 """
     with open(os.path.join(zip_dir, "SKILL.md"), "w", encoding="utf-8") as f:
         f.write(skill_md)
@@ -909,9 +909,9 @@ def main() -> None:
         if name == "update.md":
             content = content.replace(
                 "Use the **update** skill",
-                "Use the **update-biblemate** skill",
+                "Use the **update-agents** skill",
             )
-            out_name = "update-biblemate.md"
+            out_name = "update-agents.md"
         with open(os.path.join(DST_COMMANDS, out_name), "w", encoding="utf-8") as f:
             f.write(content)
         n_cmds += 1

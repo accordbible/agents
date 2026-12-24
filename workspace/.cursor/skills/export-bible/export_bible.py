@@ -66,8 +66,8 @@ def discover_bibles():
     search_dirs = [
         os.path.join((os.environ.get('ACCORDBIBLE_HOME') or os.environ.get('ACCORDBIBLE_DATA') or os.environ.get('BIBLEMATE_DATA') or os.path.join(home, 'accordbible')), "data_custom", "bibles"),
         os.path.join((os.environ.get('ACCORDBIBLE_HOME') or os.environ.get('ACCORDBIBLE_DATA') or os.environ.get('BIBLEMATE_DATA') or os.path.join(home, 'accordbible')), "data", "bibles"),
-        os.path.abspath("biblemate_tagged_bibles"),
-        os.path.abspath("biblemate_bibles"),
+        os.path.abspath(os.path.join("bibles", "tagged")),
+        os.path.abspath("bibles"),
     ]
     seen_abbr = {}
     for d in search_dirs:

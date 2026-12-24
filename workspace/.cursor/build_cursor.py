@@ -18,7 +18,7 @@ Text transforms so the copies run in Cursor, independent of `.grok/`:
   * `.grok/skills/` and related tokens -> `.cursor/...`
   * Grok tool names -> Cursor tool names
   * image generation uses Cursor's GenerateImage tool
-  * the update-biblemate skill regenerates this tree
+  * the update-agents skill regenerates this tree
 
 Bible file skills that exist only under `.agents/skills/` are ported after the
 Grok copy, with `.agents/` paths rewritten to `.cursor/`:
@@ -366,15 +366,15 @@ the `google-antigravity` SDK, or any `.agents/` image script.
 
 
 def write_update_skill() -> None:
-    """Write the Cursor refresh skill as update-biblemate.
+    """Write the Cursor refresh skill as update-agents.
 
-    Grok ships this workflow as `update-biblemate`. If an older copy still
+    Grok ships this workflow as `update-agents`. If an older copy still
     arrives as `update`, move its helper and drop that directory so Cursor
     exposes one skill under the new name.
     """
     skill_md = """---
-name: update-biblemate
-description: Refresh the BibleMate Cursor skills by regenerating .cursor from the Grok sources in this repository. Use when the user runs /update-biblemate or asks to regenerate the .cursor skills.
+name: update-agents
+description: Refresh the BibleMate Cursor skills by regenerating .cursor from the Grok sources in this repository. Use when the user runs /update-agents or asks to regenerate the .cursor skills.
 ---
 
 # Update BibleMate Skill (Cursor)
@@ -395,7 +395,7 @@ paths and tool names so the copies run in Cursor.
    ```
    Optional remote download, only when the user wants a fresh upstream bundle:
    ```bash
-   python3 .cursor/skills/update-biblemate/updater.py
+   python3 .cursor/skills/update-agents/updater.py
    ```
 4. **Regenerate `.cursor`**:
    ```bash
@@ -405,7 +405,7 @@ paths and tool names so the copies run in Cursor.
    written, and confirm `.cursor/rules/biblemate-skills.mdc` is present.
 """
     legacy = os.path.join(DST_SKILLS, "update")
-    skill_dir = os.path.join(DST_SKILLS, "update-biblemate")
+    skill_dir = os.path.join(DST_SKILLS, "update-agents")
     os.makedirs(skill_dir, exist_ok=True)
     updater_src = os.path.join(legacy, "updater.py")
     if os.path.isfile(updater_src):
@@ -464,7 +464,7 @@ def audit() -> int:
         "Grok Build",
     )
     allow_grok = {
-        os.path.normpath(os.path.join(DST_SKILLS, "update-biblemate", "SKILL.md")),
+        os.path.normpath(os.path.join(DST_SKILLS, "update-agents", "SKILL.md")),
         os.path.normpath(DST_RULE),
     }
     bad = []

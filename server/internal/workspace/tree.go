@@ -13,13 +13,14 @@ import (
 
 // TreeNode represents a file or directory in a workspace file tree.
 type TreeNode struct {
-	ID       string     `json:"id"` // Slash-separated path relative to workspace root
-	Label    string     `json:"label"`
-	Dir      bool       `json:"dir,omitempty"`
-	ReadOnly bool       `json:"readOnly,omitempty"`
-	Size     int64      `json:"size,omitempty"`
-	ModTime  int64      `json:"modTime,omitempty"`
-	Children []TreeNode `json:"children,omitempty"`
+	ID         string     `json:"id"` // Slash-separated path relative to workspace root
+	Label      string     `json:"label"`
+	Dir        bool       `json:"dir,omitempty"`
+	ReadOnly   bool       `json:"readOnly,omitempty"`
+	Size       int64      `json:"size,omitempty"`
+	ModTime    int64      `json:"modTime,omitempty"`
+	Children   []TreeNode `json:"children,omitempty"`
+	latestNano int64      // internal: max ModTime().UnixNano() of visible descendant items (0 if empty folder)
 }
 
 // TreeResponse is returned by GET /api/workspaces/:ws/files.
@@ -56,7 +57,7 @@ func ListTree(ws *config.WorkspaceConfig) TreeResponse {
 			}
 			if entry.IsDir() {
 				resp.Roots = append(resp.Roots, name)
-				if node, ok := buildNode(ws, matcher, name, name, ws.Files.ReadOnly, "asc", ws.Files.Extensions, 1); ok {
+				if node, ok := buildNode(ws, matcher, name, name, ws.Files.ReadOnly, "mtime", ws.Files.Extensions, 1); ok {
 					dirNodes = append(dirNodes, node)
 				}
 			} else if ws.Files.ShouldIncludeRootFiles() {
@@ -64,28 +65,37 @@ func ListTree(ws *config.WorkspaceConfig) TreeResponse {
 					continue
 				}
 				info, _ := entry.Info()
-				var size, mod int64
+				var size, mod, modNano int64
 				if info != nil {
 					size = info.Size()
 					mod = info.ModTime().Unix()
+					modNano = info.ModTime().UnixNano()
 				}
 				fileNodes = append(fileNodes, TreeNode{
-					ID:       name,
-					Label:    name,
-					Dir:      false,
-					ReadOnly: ws.Files.ReadOnly,
-					Size:     size,
-					ModTime:  mod,
+					ID:         name,
+					Label:      name,
+					Dir:        false,
+					ReadOnly:   ws.Files.ReadOnly,
+					Size:       size,
+					ModTime:    mod,
+					latestNano: modNano,
 				})
 			}
 		}
-		sortNodes(dirNodes, "asc")
-		sortNodes(fileNodes, "asc")
+		sortNodes(dirNodes, "mtime")
+		sortNodes(fileNodes, "mtime")
 		resp.Nodes = append(dirNodes, fileNodes...)
 		return resp
 	}
 
 	// Explicit roots mode
+	allMtime := len(ws.Files.Roots) > 0
+	for _, rule := range ws.Files.Roots {
+		if !strings.EqualFold(rule.Sort, "mtime") {
+			allMtime = false
+			break
+		}
+	}
 	for _, rule := range ws.Files.Roots {
 		rel := filepath.ToSlash(strings.Trim(strings.TrimSpace(rule.Path), "/"))
 		if rel == "" || strings.Contains(rel, "..") {
@@ -126,6 +136,10 @@ func ListTree(ws *config.WorkspaceConfig) TreeResponse {
 				})
 			}
 		}
+	}
+
+	if allMtime {
+		sortNodes(resp.Nodes, "mtime")
 	}
 
 	if ws.Files.ShouldIncludeRootFiles() {
@@ -174,12 +188,13 @@ func buildNode(ws *config.WorkspaceConfig, matcher *ignoreMatcher, rel, label st
 			return TreeNode{}, false
 		}
 		return TreeNode{
-			ID:       filepath.ToSlash(rel),
-			Label:    label,
-			Dir:      false,
-			ReadOnly: readOnly,
-			Size:     info.Size(),
-			ModTime:  info.ModTime().Unix(),
+			ID:         filepath.ToSlash(rel),
+			Label:      label,
+			Dir:        false,
+			ReadOnly:   readOnly,
+			Size:       info.Size(),
+			ModTime:    info.ModTime().Unix(),
+			latestNano: info.ModTime().UnixNano(),
 		}, true
 	}
 
@@ -188,7 +203,7 @@ func buildNode(ws *config.WorkspaceConfig, matcher *ignoreMatcher, rel, label st
 		Label:    label,
 		Dir:      true,
 		ReadOnly: readOnly,
-		ModTime:  info.ModTime().Unix(),
+		ModTime:  0,
 		Children: []TreeNode{},
 	}
 	if depth > ws.Files.MaxDepth {
@@ -202,6 +217,7 @@ func buildNode(ws *config.WorkspaceConfig, matcher *ignoreMatcher, rel, label st
 
 	var dirs []TreeNode
 	var files []TreeNode
+	var maxNano int64
 	for _, entry := range entries {
 		name := entry.Name()
 		childRel := filepath.ToSlash(path.Join(rel, name))
@@ -210,21 +226,46 @@ func buildNode(ws *config.WorkspaceConfig, matcher *ignoreMatcher, rel, label st
 		}
 		if entry.IsDir() {
 			if child, ok := buildNode(ws, matcher, childRel, name, readOnly, sortOrder, exts, depth+1); ok {
+				if child.latestNano > maxNano {
+					maxNano = child.latestNano
+				}
 				dirs = append(dirs, child)
 			}
 		} else {
 			if child, ok := buildNode(ws, matcher, childRel, name, readOnly, sortOrder, exts, depth+1); ok {
+				if child.latestNano > maxNano {
+					maxNano = child.latestNano
+				}
 				files = append(files, child)
 			}
 		}
 	}
-	sortNodes(dirs, sortOrder)
-	sortNodes(files, sortOrder)
-	node.Children = append(dirs, files...)
+	node.latestNano = maxNano
+	if maxNano > 0 {
+		node.ModTime = maxNano / 1e9
+	}
+	if strings.EqualFold(sortOrder, "mtime") {
+		all := append(dirs, files...)
+		sortNodes(all, "mtime")
+		node.Children = all
+	} else {
+		sortNodes(dirs, sortOrder)
+		sortNodes(files, sortOrder)
+		node.Children = append(dirs, files...)
+	}
 	return node, true
 }
 
 func sortNodes(nodes []TreeNode, order string) {
+	if strings.EqualFold(order, "mtime") {
+		sort.SliceStable(nodes, func(i, j int) bool {
+			if nodes[i].latestNano != nodes[j].latestNano {
+				return nodes[i].latestNano > nodes[j].latestNano
+			}
+			return strings.ToLower(nodes[i].Label) < strings.ToLower(nodes[j].Label)
+		})
+		return
+	}
 	desc := strings.EqualFold(order, "desc")
 	sort.SliceStable(nodes, func(i, j int) bool {
 		a := strings.ToLower(nodes[i].Label)

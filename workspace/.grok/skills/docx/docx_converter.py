@@ -10,6 +10,18 @@ import datetime
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', '..'))
 
+def find_pandoc():
+    import shutil
+    found = shutil.which("pandoc")
+    if found:
+        return found
+    for cand in (find_pandoc(), "/usr/local/bin/pandoc", "/usr/bin/pandoc"):
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    print("Error: 'pandoc' was not found on PATH. Install pandoc to convert documents.", file=sys.stderr)
+    sys.exit(1)
+
+
 def slugify(text):
     # Remove XML/HTML tags
     text = re.sub(r'<[^>]+>', '', text)
@@ -78,7 +90,7 @@ def convert_file(file_path):
             with open(temp_md, "w", encoding="utf-8") as f:
                 f.write("\n\n".join(text_parts))
                 
-            cmd = ["/opt/homebrew/bin/pandoc", "-f", "markdown", "-t", "docx", "-o", output_file, temp_md]
+            cmd = [find_pandoc(), "-f", "markdown", "-t", "docx", "-o", output_file, temp_md]
             res = subprocess.run(cmd, capture_output=True, text=True)
             
             if os.path.exists(temp_md):
@@ -99,7 +111,7 @@ def convert_file(file_path):
             
     else:
         # Standard pandoc conversion (works for md, html, rst, txt, etc.)
-        cmd = ["/opt/homebrew/bin/pandoc", "-t", "docx", "-o", output_file, file_path]
+        cmd = [find_pandoc(), "-t", "docx", "-o", output_file, file_path]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0:
             print(f"Successfully converted file to Word: {output_file}")
@@ -113,7 +125,7 @@ def convert_file(file_path):
                 with open(temp_md, "w", encoding="utf-8") as f:
                     f.write(content)
                     
-                cmd = ["/opt/homebrew/bin/pandoc", "-f", "markdown", "-t", "docx", "-o", output_file, temp_md]
+                cmd = [find_pandoc(), "-f", "markdown", "-t", "docx", "-o", output_file, temp_md]
                 res_fb = subprocess.run(cmd, capture_output=True, text=True)
                 
                 if os.path.exists(temp_md):
@@ -129,9 +141,15 @@ def convert_file(file_path):
                 sys.exit(1)
 
 def export_conversation(is_whole):
-    brain_dir = os.path.expanduser("~/.gemini/antigravity-ide/brain")
-    transcript_pattern = os.path.join(brain_dir, "*", ".system_generated", "logs", "transcript.jsonl")
-    transcripts = glob.glob(transcript_pattern)
+    home = os.path.expanduser("~")
+    brain_dirs = [
+        os.path.join(home, ".gemini", "antigravity", "brain"),
+        os.path.join(home, ".gemini", "antigravity-ide", "brain"),
+        os.path.join(home, ".gemini", "agy", "brain"),
+    ]
+    transcripts = []
+    for bdir in brain_dirs:
+        transcripts.extend(glob.glob(os.path.join(bdir, "*", ".system_generated", "logs", "transcript.jsonl")))
     
     if not transcripts:
         print("Error: Could not find any active conversation transcripts.")
@@ -251,7 +269,7 @@ def export_conversation(is_whole):
             f.write(target_turn["assistant"])
             
     # Compile temp markdown file to docx using pandoc
-    cmd = ["/opt/homebrew/bin/pandoc", "-f", "markdown", "-t", "docx", "-o", output_path, temp_md_path]
+    cmd = [find_pandoc(), "-f", "markdown", "-t", "docx", "-o", output_path, temp_md_path]
     res = subprocess.run(cmd, capture_output=True, text=True)
     
     if os.path.exists(temp_md_path):

@@ -117,13 +117,17 @@ func Run(ctx context.Context, opts Options) Report {
 	return report
 }
 
+// EnsureWorkspaceFolders ensures the standard AccordBible agentic workspace folders exist.
+func EnsureWorkspaceFolders(wsDir string) {
+	for _, sub := range []string{"studies", "images", "notes", "export", "bibles"} {
+		_ = os.MkdirAll(filepath.Join(wsDir, sub), 0o755)
+	}
+}
+
 func ensureDirs(opts Options) {
+	_ = os.MkdirAll(opts.WorkspaceDir, 0o755)
+	EnsureWorkspaceFolders(opts.WorkspaceDir)
 	for _, d := range []string{
-		opts.WorkspaceDir,
-		filepath.Join(opts.WorkspaceDir, "studies"),
-		filepath.Join(opts.WorkspaceDir, "images"),
-		filepath.Join(opts.WorkspaceDir, "notes"),
-		filepath.Join(opts.WorkspaceDir, "export"),
 		opts.DataDir,
 		filepath.Join(opts.DataDir, "bibles"),
 		filepath.Join(opts.DataDir, "commentaries"),

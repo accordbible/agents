@@ -616,7 +616,7 @@ def main():
     parser = argparse.ArgumentParser(description="Tag a .bible file and optionally populate tagged_translations.sqlite.")
     parser.add_argument("--bible", required=True, help="Path to source .bible SQLite file")
     parser.add_argument("--morph", default="", help="Path to tagged_translations.sqlite (default: $ACCORDBIBLE_HOME/data_custom/tagged_translations.sqlite if exists, else $ACCORDBIBLE_HOME/data/tagged_translations.sqlite; ACCORDBIBLE_HOME defaults to ~/accordbible)")
-    parser.add_argument("--out-dir", default="biblemate_tagged_bibles", help="Output directory for tagged .bible (default: biblemate_tagged_bibles)")
+    parser.add_argument("--out-dir", default=os.path.join("bibles", "tagged"), help="Output directory for tagged .bible (default: bibles/tagged)")
     parser.add_argument("--col", default="", help="Column name to add/update in morphology table (default: bible filename without .bible)")
     parser.add_argument("--lang", default="en", choices=["en", "zh", "other"], help="Bible language")
     parser.add_argument("--tag", default="", help="Override XML tag name (default: en for en, zh for zh, w for other)")

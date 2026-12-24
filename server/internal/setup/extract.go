@@ -176,20 +176,21 @@ func copyFile(src, dest string) error {
 	return out.Close()
 }
 
-// keepWorkspaceFile refuses to replace notes, settings, and the data
-// libraries. A file that is not there yet may still be added.
+// keepWorkspaceFile refuses to replace user studies, preferences, notes,
+// settings, and data libraries. A file that is not there yet may still be added.
 func keepWorkspaceFile(rel string, destExists bool) bool {
 	rel = path.Clean(strings.ReplaceAll(rel, "\\", "/"))
 	base := strings.ToLower(path.Base(rel))
 	if base == "accordbible.json" || base == "biblematedesktop.json" || base == ".drive-token.json" {
 		return !destExists
 	}
-	root := rel
-	if i := strings.Index(rel, "/"); i >= 0 {
-		root = rel[:i]
+	parts := strings.Split(rel, "/")
+	root := parts[0]
+	if len(parts) >= 2 && parts[1] == "preferences" {
+		return !destExists
 	}
 	switch root {
-	case "studies", "images", "notes", "export", "biblemate", "data", "data_custom":
+	case "studies", "preferences", "bibles", "images", "notes", "export", "biblemate", "data", "data_custom":
 		return !destExists
 	default:
 		return true

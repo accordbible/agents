@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -277,5 +278,55 @@ func TestSortByLatestItemModTimeAndHideAgentDocs(t *testing.T) {
 	studies := tree.Nodes[1]
 	if len(studies.Children) != 2 || studies.Children[0].Label != "z_new.md" || studies.Children[1].Label != "a_old.md" {
 		t.Fatalf("expected studies sorted newest-first, got %+v", studies.Children)
+	}
+}
+
+func TestNotesDriveDotfilesHiddenAndForbidden(t *testing.T) {
+	root := t.TempDir()
+	notesDir := filepath.Join(root, "notes")
+	if err := os.MkdirAll(filepath.Join(notesDir, "topics"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, ".drive-token.json"), []byte(`{"access_token":"secret"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, ".drive-sync.json"), []byte(`{"files":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "43_3_16.md"), []byte("John 3:16"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notesDir, "topics", "grace.md"), []byte("Grace"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ws := &config.WorkspaceConfig{
+		ID:   "accordbible",
+		Name: "AccordBible",
+		Path: root,
+		Files: config.FilesConfig{
+			MaxDepth:      6,
+			MaxFileSizeMB: 10,
+		},
+	}
+
+	tree := ListTree(ws)
+	if len(tree.Nodes) != 1 || tree.Nodes[0].ID != "notes" {
+		t.Fatalf("expected notes folder, got %+v", tree.Nodes)
+	}
+	for _, ch := range tree.Nodes[0].Children {
+		if strings.HasPrefix(ch.Label, ".") {
+			t.Fatalf("dotfile leaked in tree: %+v", ch)
+		}
+	}
+	if _, err := ReadFile(ws, "notes/.drive-token.json"); !errors.Is(err, ErrPathForbidden) {
+		t.Fatalf("expected notes/.drive-token.json forbidden, got %v", err)
+	}
+	if _, err := ReadFile(ws, "notes/.drive-sync.json"); !errors.Is(err, ErrPathForbidden) {
+		t.Fatalf("expected notes/.drive-sync.json forbidden, got %v", err)
+	}
+	doc, err := ReadFile(ws, "notes/43_3_16.md")
+	if err != nil || doc.Text != "John 3:16" {
+		t.Fatalf("expected notes/43_3_16.md readable, got %+v err=%v", doc, err)
 	}
 }

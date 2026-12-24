@@ -348,11 +348,31 @@ func SaveFileChecked(ws *config.WorkspaceConfig, rel, content string, expectedMo
 	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
 		return "", 0, err
 	}
+	mirrorPreferenceFile(ws.Path, clean, content)
 	var modTime int64
 	if info, statErr := os.Stat(full); statErr == nil {
 		modTime = info.ModTime().Unix()
 	}
 	return clean, modTime, nil
+}
+
+// mirrorPreferenceFile keeps per-CLI preference mirrors (.claude/preferences/,
+// .codex/preferences/, .grok/preferences/, .cursor/preferences/) in sync whenever
+// the user edits a file directly under preferences/.
+func mirrorPreferenceFile(wsPath, cleanRel, content string) {
+	if !strings.HasPrefix(cleanRel, "preferences/") {
+		return
+	}
+	rest := strings.TrimPrefix(cleanRel, "preferences/")
+	if rest == "" || strings.Contains(rest, "/") || strings.Contains(rest, "..") {
+		return
+	}
+	for _, agentDir := range []string{".claude", ".codex", ".grok", ".cursor"} {
+		prefDir := filepath.Join(wsPath, agentDir, "preferences")
+		if info, err := os.Stat(prefDir); err == nil && info.IsDir() {
+			_ = os.WriteFile(filepath.Join(prefDir, rest), []byte(content), 0o644)
+		}
+	}
 }
 
 // DeleteFile removes a file within the workspace.

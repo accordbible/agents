@@ -68,6 +68,7 @@ import zipfile
 
 DEFAULT_ARCHIVE_URL = "https://github.com/accordbible/agents/raw/main/accordbible-agentic-workspace.zip"
 USER_DATA_DIRS = ("studies", "notes", "images", "export", "bibles")
+PRESERVED_DIRS = ("studies", "notes", "images", "export", "bibles", "preferences")
 LEGACY_PATHS = (
     os.path.join(".agents", "skills", "update-biblemate"),
     os.path.join(".claude", "skills", "update-biblemate"),
@@ -111,8 +112,10 @@ def safe_extract(zip_path: str, workspace_root: str) -> int:
                 os.makedirs(target, exist_ok=True)
                 continue
 
-            # Never overwrite user files in studies/, notes/, images/, export/, or bibles/.
-            if top in USER_DATA_DIRS and os.path.exists(target):
+            # Never overwrite user files in studies/, notes/, images/, export/, bibles/,
+            # preferences/, or per-CLI <agent>/preferences/ if they already exist.
+            is_user_pref = (top in PRESERVED_DIRS) or (len(parts) >= 2 and parts[1] == "preferences")
+            if is_user_pref and os.path.exists(target):
                 continue
 
             os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -138,10 +141,39 @@ def cleanup_legacy_files(workspace_root: str) -> int:
     return removed
 
 
+def update_workspace(zip_path: str, workspace_root: str) -> None:
+    print(f"Extracting updated agent skills into {workspace_root} (preserving user files)...")
+    count = safe_extract(zip_path, workspace_root)
+    print(f"Extracted {count} files.")
+
+    removed = cleanup_legacy_files(workspace_root)
+    if removed:
+        print(f"Cleaned up {removed} legacy update-biblemate item(s).")
+
+    for folder in USER_DATA_DIRS:
+        os.makedirs(os.path.join(workspace_root, folder), exist_ok=True)
+    print("Verified workspace directories: " + ", ".join(USER_DATA_DIRS))
+
+
+def target_workspaces(workspace_root: str, include_sibling_custom: bool = True):
+    targets = [workspace_root]
+    norm = os.path.normpath(workspace_root)
+    if include_sibling_custom and os.path.basename(norm) == "agentic-workspace":
+        sibling = os.path.join(os.path.dirname(norm), "agentic-workspace-custom")
+        if os.path.isdir(sibling) and not is_source_repo(sibling):
+            targets.append(os.path.abspath(sibling))
+    return targets
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Update AccordBible agent skills in the current workspace.")
     parser.add_argument("--url", default=os.environ.get("ACCORDBIBLE_WORKSPACE_URL", DEFAULT_ARCHIVE_URL))
     parser.add_argument("--zip", dest="local_zip", default=os.environ.get("ACCORDBIBLE_WORKSPACE_ZIP", ""))
+    parser.add_argument(
+        "--no-sibling",
+        action="store_true",
+        help="Only update the current workspace (skip sibling agentic-workspace-custom).",
+    )
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -155,7 +187,8 @@ def main() -> None:
         )
         sys.exit(1)
 
-    print(f"Updating AccordBible agents workspace: {workspace_root}")
+    targets = target_workspaces(workspace_root, include_sibling_custom=not args.no_sibling)
+    print("Updating AccordBible agents workspace(s): " + ", ".join(targets))
 
     tmp_zip = ""
     zip_path = args.local_zip.strip()
@@ -172,17 +205,9 @@ def main() -> None:
             urllib.request.urlretrieve(args.url, zip_path)
             print("Download complete.")
 
-        print(f"Extracting updated agent skills into {workspace_root} (preserving user files)...")
-        count = safe_extract(zip_path, workspace_root)
-        print(f"Extracted {count} files.")
+        for ws_dir in targets:
+            update_workspace(zip_path, ws_dir)
 
-        removed = cleanup_legacy_files(workspace_root)
-        if removed:
-            print(f"Cleaned up {removed} legacy update-biblemate item(s).")
-
-        for folder in USER_DATA_DIRS:
-            os.makedirs(os.path.join(workspace_root, folder), exist_ok=True)
-        print("Verified workspace directories: " + ", ".join(USER_DATA_DIRS))
         print("AccordBible agents update completed successfully!")
     except Exception as exc:
         print(f"Error during update process: {exc}", file=sys.stderr)
@@ -213,7 +238,7 @@ description: Download and extract the latest AccordBible agentic workspace bundl
 Adopt the **Verse Scripter** persona from `{folder}/agents.md`.
 
 ## Overview
-This skill updates the AccordBible agentic workspace (`~/accordbible/agentic-workspace` or the active workspace directory) by downloading `accordbible-agentic-workspace.zip` from `https://github.com/accordbible/agents`, extracting updated skill/persona/command/preference files across `.agents/`, `.claude/`, `.codex/`, `.cursor/`, and `.grok/`, removing legacy `update-biblemate` leftovers, and ensuring `studies/`, `notes/`, `images/`, `export/`, and `bibles/` exist without overwriting user files.
+This skill updates the AccordBible agentic workspace (`~/accordbible/agentic-workspace` or the active workspace directory) by downloading `accordbible-agentic-workspace.zip` from `https://github.com/accordbible/agents`, extracting updated skill/persona/command/preference files across `.agents/`, `.claude/`, `.codex/`, `.cursor/`, and `.grok/`, removing legacy `update-biblemate` leftovers, and ensuring `studies/`, `notes/`, `images/`, `export/`, and `bibles/` exist without overwriting user files. When run from `agentic-workspace`, it also updates a sibling `agentic-workspace-custom` folder if present; when run from `agentic-workspace-custom`, it only updates `agentic-workspace-custom`.
 
 ## Guidelines & Objectives
 1. **Verify Workspace Folder**: The updater automatically refuses to run inside the `accordbible/agents` source repository to prevent overwriting source files.
@@ -221,7 +246,7 @@ This skill updates the AccordBible agentic workspace (`~/accordbible/agentic-wor
    ```bash
    python3 {folder}/skills/update-agents/updater.py
    ```
-3. **Report Status**: Confirm whether the download and extraction succeeded, how many files were updated, and that user folders (`studies/`, `notes/`, `images/`, `export/`, `bibles/`) were preserved.
+3. **Report Status**: Confirm whether the download and extraction succeeded, which workspace folder(s) were updated, how many files were updated, and that user folders (`studies/`, `notes/`, `images/`, `export/`, `bibles/`, and `preferences/`) were preserved.
 {notes_block}"""
 
 
